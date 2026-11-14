@@ -4,9 +4,9 @@
 [Required NVIDIA macOS driver](https://github.com/HighDelay/nvidia-macos-driver#wine--crossover-native-vulkan) ·
 [YAAGL NVK](https://github.com/HighDelay/yaagl-nvk)
 
-This fork packages the unmodified vkd3d-proton 3.1 x64 DLL pair used by the
-native macOS NVK runtime. Integration changes are in the driver and launcher;
-this fork's changes are documentation and packaging. ZZZ D3D12 and DLSS Super
+This fork adds a descriptor-set compatibility default to vkd3d-proton 3.1 for
+native NVK on macOS and packages the matched x64 DLL pair. Driver and launcher
+integration remain in their companion repositories. ZZZ D3D12 and DLSS Super
 Resolution were tested on RTX 2060 SUPER / Tahoe 26.7.1. Frame generation and
 ray tracing remain unqualified. See the guide before installing the DLLs.
 

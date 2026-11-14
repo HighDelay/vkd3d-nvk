@@ -1066,6 +1066,25 @@ void d3d12_device_caps_override_application(struct d3d12_device *device)
     }
 }
 
+static bool vkd3d_is_wine_macos(void)
+{
+#ifdef _WIN32
+    void (*get_host_version)(const char **, const char **);
+    const char *kernel = NULL, *release = NULL;
+    HMODULE ntdll;
+
+    if (!(ntdll = GetModuleHandleA("ntdll.dll")))
+        return false;
+    if (!(get_host_version = (void *)GetProcAddress(ntdll, "wine_get_host_version")))
+        return false;
+
+    get_host_version(&kernel, &release);
+    return kernel && !strcmp(kernel, "Darwin");
+#else
+    return false;
+#endif
+}
+
 void vkd3d_physical_device_info_apply_workarounds(struct vkd3d_physical_device_info *info,
         struct d3d12_device *device)
 {
@@ -1101,6 +1120,22 @@ void vkd3d_physical_device_info_apply_workarounds(struct vkd3d_physical_device_i
 
     if (!VKD3D_CONFIG_FLAG_IS_SET(SKIP_DRIVER_WORKAROUNDS))
     {
+        /* The native macOS NVK descriptor-buffer path can lose character
+         * geometry while scenery and shadows still render. Descriptor sets
+         * restore the affected rendering. Keep other drivers and Wine hosts
+         * on their existing paths; skip_driver_workarounds permits diagnosis.
+         */
+        if (info->vulkan_1_2_properties.driverID == VK_DRIVER_ID_MESA_NVK &&
+                info->descriptor_buffer_features.descriptorBuffer && vkd3d_is_wine_macos())
+        {
+            WARN("Using descriptor sets on native NVK for macOS to avoid missing geometry.\n");
+            device->vk_info.EXT_descriptor_buffer = false;
+            info->descriptor_buffer_features.descriptorBuffer = VK_FALSE;
+            info->descriptor_buffer_features.descriptorBufferCaptureReplay = VK_FALSE;
+            info->descriptor_buffer_features.descriptorBufferImageLayoutIgnored = VK_FALSE;
+            info->descriptor_buffer_features.descriptorBufferPushDescriptors = VK_FALSE;
+        }
+
         /* Two known bugs in the wild:
          * - presentID = 0 handling when toggling present mode is broken.
          * - swapchain fence is not enough to avoid DEVICE_LOST when resizing swapchain.

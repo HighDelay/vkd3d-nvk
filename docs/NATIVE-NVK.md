@@ -1,7 +1,8 @@
 # D3D12 on macOS with native NVK
 
-This fork packages vkd3d-proton 3.1 for HighDelay's NVIDIA macOS driver.
-The runtime DLLs are **unmodified upstream binaries**, not a new D3D12 compiler.
+This fork builds vkd3d-proton 3.1 for HighDelay's NVIDIA macOS driver.
+The `3.1-nvk.2` DLL pair adds the native-NVK descriptor-set workaround below;
+the earlier `3.1-nvk.1` pair reused unmodified upstream binaries.
 The macOS presentation bridge, DLSS setup and Wine-prefix rollback helper live
 in [nvidia-macos-driver](https://github.com/HighDelay/nvidia-macos-driver).
 
@@ -61,6 +62,27 @@ the game image is not copied through the CPU. DLSS Super Resolution is verified
 on RTX 2060 SUPER. DLSSG is not forcibly blocked; the game/library retains its
 normal hardware checks. Frame generation and ray tracing are unqualified.
 
+## Native NVK descriptor sets
+
+The macOS NVK descriptor-buffer path can omit ZZZ's player character while
+scenery, NPCs and the character's shadow remain visible. Disabling
+`VK_EXT_descriptor_buffer` restored the affected character in the user's test.
+This is separate from DXVK-NVK's shared-resource startup repair.
+
+The patched pair detects both the NVK driver ID and Wine's Darwin host before
+selecting descriptor sets. Other drivers, Linux Wine and native Windows retain
+their existing paths. The existing `VKD3D_CONFIG=skip_driver_workarounds`
+diagnostic switch bypasses this policy, along with upstream's other driver
+workarounds. Do not use it for ordinary play. An explicit
+`VKD3D_DISABLE_EXTENSIONS=VK_EXT_descriptor_buffer` still forces descriptor sets.
+No launcher change or extra launch variable is needed with the patched pair;
+D3D11 continues to use the existing DXVK pair and settings.
+
+The upstream changes through `5b1089c8` were reviewed without identifying a
+repair for this symptom. The fork therefore retains the 3.1 base. This selects
+the working binding path; it does not claim to repair the underlying NVK
+descriptor-buffer implementation or qualify every game.
+
 ## Validation and binary provenance
 
 Tested on RTX 2060 SUPER / macOS Tahoe 26.7.1, YAAGL Wine 11.0-1:
@@ -72,23 +94,30 @@ Tested on RTX 2060 SUPER / macOS Tahoe 26.7.1, YAAGL Wine 11.0-1:
   values with zero mismatches, including launch through a Wine child process.
 - ZZZ DLSS Quality and the native FPS/ms HUD, confirmed by the user.
 
-The tested runtime source is upstream commit
+The upstream runtime base is commit
 `4522cc1a8b1347f1ab1b0f7b14a23ed9444d95d1` (v3.1).
 Its original release archive SHA-256 is
 `b85ea8219b71093a3924913dd7aae6172333dc0c069983ed510816d67f02120b`.
-`BUILD.json` in this fork's release records the original URL and each DLL hash.
-The fork changes documentation/packaging only. Other GPUs, commercial CrossOver,
+`BUILD.json` records each DLL hash, the exact fork source, recursive submodule
+identities, compiler tools and the runtime patch. The original archive identity
+applies only to the earlier unmodified pair. Other GPUs, commercial CrossOver,
 long sessions and all game shader permutations still need testing.
 
 ## Reproduce the release
 
-Python 3.14+ with Zstandard support is needed to read the upstream `.tar.zst`.
-From a clean checkout, supply the original verified archive:
+Initialize the pinned recursive submodules and commit any source changes. Use
+llvm-mingw, glslang, Meson and Ninja to build the pair from a clean checkout:
 
 ```sh
-python3 tools/package-nvk.py --upstream-archive /absolute/vkd3d-proton-3.1.tar.zst \
+git submodule update --init --recursive
+python3 tools/build-nvk.py --toolchain /absolute/llvm-mingw \
+  --glslang /absolute/glslang/bin/glslang --meson /absolute/venv/bin/meson \
+  --ninja /absolute/venv/bin/ninja --output /absolute/private-build
+python3 tools/package-nvk.py --build-directory /absolute/private-build \
   --output /absolute/clean-release-directory
 ```
 
-This extracts and verifies upstream DLL bytes; it does not rebuild or patch them.
-The result includes licenses, source identity, setup notes and checksums.
+The builder keeps local commands and build paths outside the release. Packaging
+checks the compiled pair against its source/build record and includes licenses,
+the runtime patch, portable provenance, setup notes and checksums. Keep the
+matched DLLs together and use the driver's provider helper for prefix updates.
