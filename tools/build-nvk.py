@@ -29,9 +29,11 @@ def main():
     parser.add_argument("--ninja", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--jobs", type=int, default=4)
+    parser.add_argument("--resume", action="store_true", help="incrementally rebuild this tool's existing output")
     args = parser.parse_args()
     if git("status", "--porcelain"):
         raise SystemExit("Commit the source changes before building")
+    revision = git("rev-parse", "HEAD")
     subprocess.run(["git", "merge-base", "--is-ancestor", BASE, "HEAD"], cwd=REPO, check=True)
     submodules = {}
     for line in git("submodule", "status", "--recursive").splitlines():
@@ -45,9 +47,11 @@ def main():
     if not submodules:
         raise SystemExit("Missing submodule identities")
     output = args.output.absolute()
-    if output.exists() or output.is_symlink():
-        raise SystemExit("Choose a new output directory")
-    output.mkdir(parents=True)
+    if output.is_symlink() or (output.exists() and not args.resume):
+        raise SystemExit("Choose a new output directory or explicitly --resume")
+    if args.resume and not (output/"BUILD-INPUTS.json").is_file():
+        raise SystemExit("Resume requires an existing recorded build")
+    output.mkdir(parents=True, exist_ok=args.resume)
     binary = args.toolchain.resolve(strict=True)/"bin"
     selected = {"c": binary/"x86_64-w64-mingw32-clang",
                 "cpp": binary/"x86_64-w64-mingw32-clang++",
@@ -77,7 +81,9 @@ def main():
     (output/"LOCAL-COMMANDS.json").write_text(json.dumps(commands, indent=2)+"\n")
     for command in commands:
         subprocess.run(command, cwd=REPO, env=env, check=True)
-    (output/"x64").mkdir()
+    if git("rev-parse", "HEAD") != revision or git("status", "--porcelain"):
+        raise SystemExit("Source changed during the build; commit and rebuild")
+    (output/"x64").mkdir(exist_ok=args.resume)
     for name in ["d3d12.dll", "d3d12core.dll"]:
         candidates = list((output/"build").rglob(name))
         if len(candidates) != 1:
@@ -85,7 +91,7 @@ def main():
         shutil.copyfile(candidates[0], output/"x64"/name)
     patch = subprocess.check_output(["git", "diff", "--binary", BASE, "HEAD", "--", "libs", "include", "meson.build", "meson_options.txt"], cwd=REPO)
     record = {"schema_version": 1, "upstream_version": "3.1", "upstream_revision": BASE,
-              "source_revision": git("rev-parse", "HEAD"), "runtime_modified": True,
+              "source_revision": revision, "runtime_modified": True,
               "runtime_patch_sha256": hashlib.sha256(patch).hexdigest(),
               "submodules": submodules, "target": "x86_64-w64-mingw32",
               "build_options": ["release", "debug=false", "strip=true", "enable_trace=false"],

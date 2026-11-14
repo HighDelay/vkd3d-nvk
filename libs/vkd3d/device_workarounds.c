@@ -1128,7 +1128,7 @@ void vkd3d_physical_device_info_apply_workarounds(struct vkd3d_physical_device_i
         if (info->vulkan_1_2_properties.driverID == VK_DRIVER_ID_MESA_NVK &&
                 info->descriptor_buffer_features.descriptorBuffer && vkd3d_is_wine_macos())
         {
-            WARN("Using descriptor sets on native NVK for macOS to avoid missing geometry.\n");
+            INFO("Using descriptor sets on native NVK for macOS to avoid missing geometry.\n");
             device->vk_info.EXT_descriptor_buffer = false;
             info->descriptor_buffer_features.descriptorBuffer = VK_FALSE;
             info->descriptor_buffer_features.descriptorBufferCaptureReplay = VK_FALSE;
