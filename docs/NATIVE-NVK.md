@@ -40,9 +40,9 @@ YAAGL users should use [YAAGL NVK](https://github.com/HighDelay/yaagl-nvk): it
 consumes the driver provider and has separate D3D12, DLSS and HUD controls.
 Keep ZZZ's Steam Patch and timeout fix enabled; HSR/GI keep their D3D11 defaults.
 
-The new driver build is currently held at the user's request. The existing
-published D3D11-only driver cannot use D3D12/DLSS yet; install the matching
-updated provider when that driver is built and released.
+The driver candidate containing this descriptor-set patch is held for local
+testing. Earlier providers retain their recorded D3D12 capabilities. Install
+the matching updated provider to receive the automatic workaround.
 
 The standalone release here is a matched **x64 DLL pair**, not a complete NVK
 provider, Wine installation or game. Prefer the full driver's helper for setup
@@ -85,7 +85,8 @@ descriptor-buffer implementation or qualify every game.
 
 ## Validation and binary provenance
 
-Tested on RTX 2060 SUPER / macOS Tahoe 26.7.1, YAAGL Wine 11.0-1:
+Original 3.1 qualification on RTX 2060 SUPER / macOS Tahoe 26.7.1,
+YAAGL Wine 11.0-1:
 
 - D3D12 device creation, DXIL compute/root UAV, fences, 1,024-word readback,
   vertex/pixel rendering, 120 presentations, pixel checks and resize.
@@ -93,6 +94,14 @@ Tested on RTX 2060 SUPER / macOS Tahoe 26.7.1, YAAGL Wine 11.0-1:
 - DLSS SR: three real evaluations, 320×180 to 640×360, 4,680 checked colour
   values with zero mismatches, including launch through a Wine child process.
 - ZZZ DLSS Quality and the native FPS/ms HUD, confirmed by the user.
+
+The descriptor-set configuration trial restored the missing ZZZ player
+character, confirmed by the user. The compiled `3.1-nvk.2` pair separately passed
+automatic descriptor-set selection with no extension override, the opt-out
+return to descriptor buffers, DXIL compute and 1,024-word readback, vertex/pixel
+rendering, 120 presentations, five rendered-pixel checks and swapchain resize.
+The complete staged driver and a new game run using the compiled pair still
+require user testing; the configuration trial does not qualify them by itself.
 
 The upstream runtime base is commit
 `4522cc1a8b1347f1ab1b0f7b14a23ed9444d95d1` (v3.1).

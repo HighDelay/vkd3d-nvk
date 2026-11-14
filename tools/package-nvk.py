@@ -30,7 +30,7 @@ def main():
     if git("status", "--porcelain"):
         raise SystemExit("Use a clean source checkout")
     build = None
-    runtime_paths = ["libs", "include", "meson.build", "meson_options.txt"]
+    runtime_paths = ["libs", "include", "khronos", "subprojects", "meson.build", "meson_options.txt"]
     patch = subprocess.check_output(["git", "diff", "--binary", BASE, "HEAD", "--", *runtime_paths], cwd=REPO)
     if args.build_directory:
         build = json.loads((args.build_directory / "BUILD-INPUTS.json").read_text())

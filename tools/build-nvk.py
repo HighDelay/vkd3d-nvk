@@ -89,7 +89,7 @@ def main():
         if len(candidates) != 1:
             raise SystemExit("Expected one compiled " + name)
         shutil.copyfile(candidates[0], output/"x64"/name)
-    patch = subprocess.check_output(["git", "diff", "--binary", BASE, "HEAD", "--", "libs", "include", "meson.build", "meson_options.txt"], cwd=REPO)
+    patch = subprocess.check_output(["git", "diff", "--binary", BASE, "HEAD", "--", "libs", "include", "khronos", "subprojects", "meson.build", "meson_options.txt"], cwd=REPO)
     record = {"schema_version": 1, "upstream_version": "3.1", "upstream_revision": BASE,
               "source_revision": revision, "runtime_modified": True,
               "runtime_patch_sha256": hashlib.sha256(patch).hexdigest(),
