@@ -655,7 +655,7 @@ D3D12_GPU_VIRTUAL_ADDRESS vkd3d_get_null_rtas_va(struct d3d12_device *device)
 
     va = vkd3d_atomic_uint64_load_explicit(&device->null_rtas_allocation.va, vkd3d_memory_order_acquire);
 
-    if (va || !d3d12_device_supports_ray_tracing_tier_1_0(device))
+    if (va || !d3d12_device_supports_acceleration_structures(device))
         goto end;
 
     /* Spinlock is weird here, but it avoids lots of ugly init code

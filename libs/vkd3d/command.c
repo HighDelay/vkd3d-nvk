@@ -6317,7 +6317,7 @@ static void vk_access_and_stage_flags_from_d3d12_resource_state(const struct d3d
                 *stages |= queue_shader_stages | VK_PIPELINE_STAGE_2_CLEAR_BIT;
                 *access |= VK_ACCESS_2_SHADER_READ_BIT | VK_ACCESS_2_SHADER_WRITE_BIT | VK_ACCESS_2_TRANSFER_WRITE_BIT;
                 if ((vk_queue_flags & VK_QUEUE_COMPUTE_BIT) &&
-                        d3d12_device_supports_ray_tracing_tier_1_0(device))
+                        d3d12_device_supports_acceleration_structures(device))
                 {
                     /* UNORDERED_ACCESS state is also used for scratch buffers.
                      * Acceleration structures cannot transition their state,
@@ -6330,10 +6330,9 @@ static void vk_access_and_stage_flags_from_d3d12_resource_state(const struct d3d
 
             case D3D12_RESOURCE_STATE_RAYTRACING_ACCELERATION_STRUCTURE:
                 if ((vk_queue_flags & VK_QUEUE_COMPUTE_BIT) &&
-                        d3d12_device_supports_ray_tracing_tier_1_0(device))
+                        d3d12_device_supports_acceleration_structures(device))
                 {
-                    *stages |= VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR |
-                            VK_PIPELINE_STAGE_2_RAY_TRACING_SHADER_BIT_KHR;
+                    *stages |= VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR | queue_shader_stages;
                     *access |= VK_ACCESS_2_ACCELERATION_STRUCTURE_WRITE_BIT_KHR |
                             VK_ACCESS_2_ACCELERATION_STRUCTURE_READ_BIT_KHR;
                 }
@@ -6357,7 +6356,7 @@ static void vk_access_and_stage_flags_from_d3d12_resource_state(const struct d3d
                 *stages |= queue_shader_stages & ~VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT;
                 *access |= VK_ACCESS_2_SHADER_READ_BIT;
                 if ((vk_queue_flags & VK_QUEUE_COMPUTE_BIT) &&
-                        d3d12_device_supports_ray_tracing_tier_1_0(device))
+                        d3d12_device_supports_acceleration_structures(device))
                 {
                     /* Vertex / index / transform buffer inputs are NON_PIXEL_SHADER_RESOURCES in DXR.
                      * They access SHADER_READ_BIT in Vulkan, so just need to add the stage. */
@@ -21351,7 +21350,8 @@ static void d3d12_command_list_flush_rtas_barrier(struct d3d12_command_list *lis
     vk_barrier.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER_2;
     vk_barrier.srcStageMask = VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR;
     vk_barrier.srcAccessMask = VK_ACCESS_2_ACCELERATION_STRUCTURE_WRITE_BIT_KHR;
-    vk_barrier.dstStageMask = VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR | VK_PIPELINE_STAGE_2_RAY_TRACING_SHADER_BIT_KHR;
+    vk_barrier.dstStageMask = VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR |
+            vk_queue_shader_stages(list->device, list->vk_queue_flags);
     vk_barrier.dstAccessMask = VK_ACCESS_2_ACCELERATION_STRUCTURE_READ_BIT_KHR | VK_ACCESS_2_ACCELERATION_STRUCTURE_WRITE_BIT_KHR;
 
     memset(&dep_info, 0, sizeof(dep_info));
@@ -21679,7 +21679,7 @@ static void STDMETHODCALLTYPE d3d12_command_list_BuildRaytracingAccelerationStru
     /* NON_PIXEL_SHADER_RESOURCE can be for VBO/IBO/Transfer buffer. */
     d3d12_command_list_end_transfer_batch(list, true);
 
-    if (!d3d12_device_supports_ray_tracing_tier_1_0(list->device))
+    if (!d3d12_device_supports_acceleration_structures(list->device))
     {
         WARN("Acceleration structure is not supported. Calling this is invalid.\n");
         return;
@@ -21740,7 +21740,7 @@ static void STDMETHODCALLTYPE d3d12_command_list_EmitRaytracingAccelerationStruc
     d3d12_command_list_check_render_pass_validation(list, "EmitRaytracingAccelerationStructurePostbuildInfo called within a render pass.\n", true);
     d3d12_command_list_flush_dgc_batch(list);
 
-    if (!d3d12_device_supports_ray_tracing_tier_1_0(list->device))
+    if (!d3d12_device_supports_acceleration_structures(list->device))
     {
         WARN("Acceleration structure is not supported. Calling this is invalid.\n");
         return;
@@ -21780,7 +21780,7 @@ static void STDMETHODCALLTYPE d3d12_command_list_CopyRaytracingAccelerationStruc
     d3d12_command_list_check_render_pass_validation(list, "CopyRaytracingAccelerationStructure called within a render pass.\n", true);
     d3d12_command_list_flush_dgc_batch(list);
 
-    if (!d3d12_device_supports_ray_tracing_tier_1_0(list->device))
+    if (!d3d12_device_supports_acceleration_structures(list->device))
     {
         WARN("Acceleration structure is not supported. Calling this is invalid.\n");
         return;

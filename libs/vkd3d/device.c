@@ -955,6 +955,24 @@ static uint32_t vkd3d_physical_device_get_time_domains(struct d3d12_device *devi
     return result;
 }
 
+static bool d3d12_device_supports_larp_inline_ray_query(const struct d3d12_device *device)
+{
+    const struct vkd3d_physical_device_info *info = &device->device_info;
+
+    return info->vulkan_1_2_properties.driverID == VK_DRIVER_ID_MESA_NVK &&
+            info->properties2.properties.vendorID == 0x10de &&
+            info->properties2.properties.deviceID == 0x2f04 &&
+            info->acceleration_structure_features.accelerationStructure &&
+            info->ray_query_features.rayQuery &&
+            !info->ray_tracing_pipeline_features.rayTracingPipeline;
+}
+
+bool d3d12_device_supports_acceleration_structures(const struct d3d12_device *device)
+{
+    return d3d12_device_supports_ray_tracing_tier_1_0(device) ||
+            d3d12_device_supports_larp_inline_ray_query(device);
+}
+
 bool d3d12_device_supports_ray_tracing_tier_1_0(const struct d3d12_device *device)
 {
     return device->device_info.acceleration_structure_features.accelerationStructure &&
@@ -1362,17 +1380,20 @@ static void vkd3d_physical_device_info_init(struct vkd3d_physical_device_info *i
         vk_prepend_struct(&info->features2, &info->image_view_min_lod_features);
     }
 
-    if (vulkan_info->KHR_acceleration_structure && vulkan_info->KHR_ray_tracing_pipeline &&
-        vulkan_info->KHR_deferred_host_operations)
+    if (vulkan_info->KHR_acceleration_structure && vulkan_info->KHR_deferred_host_operations)
     {
         info->acceleration_structure_features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_FEATURES_KHR;
         info->acceleration_structure_properties.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_PROPERTIES_KHR;
-        info->ray_tracing_pipeline_features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_TRACING_PIPELINE_FEATURES_KHR;
-        info->ray_tracing_pipeline_properties.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_TRACING_PIPELINE_PROPERTIES_KHR;
         vk_prepend_struct(&info->features2, &info->acceleration_structure_features);
-        vk_prepend_struct(&info->features2, &info->ray_tracing_pipeline_features);
         vk_prepend_struct(&info->properties2, &info->acceleration_structure_properties);
-        vk_prepend_struct(&info->properties2, &info->ray_tracing_pipeline_properties);
+
+        if (vulkan_info->KHR_ray_tracing_pipeline)
+        {
+            info->ray_tracing_pipeline_features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_TRACING_PIPELINE_FEATURES_KHR;
+            info->ray_tracing_pipeline_properties.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_TRACING_PIPELINE_PROPERTIES_KHR;
+            vk_prepend_struct(&info->features2, &info->ray_tracing_pipeline_features);
+            vk_prepend_struct(&info->properties2, &info->ray_tracing_pipeline_properties);
+        }
     }
 
     if (vulkan_info->KHR_ray_query)
@@ -4621,6 +4642,14 @@ static HRESULT STDMETHODCALLTYPE d3d12_device_CheckFeatureSupport(d3d12_device_i
 
     TRACE("iface %p, feature %#x, feature_data %p, feature_data_size %u.\n",
             iface, feature, feature_data, feature_data_size);
+
+    if (feature == VKD3D_FEATURE_LARP_INLINE_RAY_QUERY)
+    {
+        if (feature_data_size != sizeof(BOOL))
+            return E_INVALIDARG;
+        *(BOOL *)feature_data = d3d12_device_supports_larp_inline_ray_query(device);
+        return S_OK;
+    }
 
     switch (feature)
     {
@@ -7898,6 +7927,8 @@ static HRESULT STDMETHODCALLTYPE d3d12_device_CreateStateObject(d3d12_device_ifa
     else
     {
         struct d3d12_rt_state_object *state;
+        if (d3d12_device_supports_larp_inline_ray_query(device))
+            return E_NOTIMPL;
         if (FAILED(hr = d3d12_rt_state_object_create(device, desc, NULL, &state)))
             return hr;
         return return_interface(&state->ID3D12StateObject_iface, &IID_ID3D12StateObject, iid, state_object);
@@ -7978,7 +8009,7 @@ static void STDMETHODCALLTYPE d3d12_device_GetRaytracingAccelerationStructurePre
 
     TRACE("iface %p, desc %p, info %p!\n", iface, desc, info);
 
-    if (!d3d12_device_supports_ray_tracing_tier_1_0(device))
+    if (!d3d12_device_supports_acceleration_structures(device))
     {
         ERR("Acceleration structure is not supported. Calling this is invalid.\n");
         memset(info, 0, sizeof(*info));

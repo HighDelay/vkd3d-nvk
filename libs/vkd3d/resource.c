@@ -230,7 +230,7 @@ HRESULT vkd3d_create_buffer(struct d3d12_device *device,
                 | VK_BUFFER_USAGE_TRANSFORM_FEEDBACK_COUNTER_BUFFER_BIT_EXT;
     }
 
-    if (d3d12_device_supports_ray_tracing_tier_1_0(device))
+    if (d3d12_device_supports_acceleration_structures(device))
     {
         /* Allows us to place GENERIC acceleration structures on top of VkBuffers.
          * This should only be allowed on non-host visible heaps. UPLOAD / READBACK is banned
@@ -238,9 +238,11 @@ HRESULT vkd3d_create_buffer(struct d3d12_device *device,
         if (heap_type == D3D12_HEAP_TYPE_DEFAULT || !is_cpu_accessible_heap(heap_properties))
             buffer_info.usage |= VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_STORAGE_BIT_KHR;
         /* This is always allowed. Used for vertex/index buffer inputs to RTAS build. */
-        buffer_info.usage |= VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR |
-                VK_BUFFER_USAGE_SHADER_BINDING_TABLE_BIT_KHR;
+        buffer_info.usage |= VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR;
     }
+
+    if (d3d12_device_supports_ray_tracing_tier_1_0(device))
+        buffer_info.usage |= VK_BUFFER_USAGE_SHADER_BINDING_TABLE_BIT_KHR;
 
     if (heap_type == D3D12_HEAP_TYPE_UPLOAD)
         buffer_info.usage &= ~VK_BUFFER_USAGE_TRANSFER_DST_BIT;
@@ -6704,7 +6706,7 @@ static void vkd3d_create_buffer_srv(vkd3d_cpu_descriptor_va_t desc_va,
         if (!va)
             va = vkd3d_get_null_rtas_va(device);
 
-        if (d3d12_device_supports_ray_tracing_tier_1_0(device))
+        if (d3d12_device_supports_acceleration_structures(device))
         {
             /* We implement this as a raw VA in the aux buffer. */
             VkDeviceAddress *raw_addresses = d.heap->raw_va_aux_buffer.host_ptr;
