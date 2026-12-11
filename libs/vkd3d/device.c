@@ -959,10 +959,7 @@ static bool d3d12_device_supports_larp_inline_ray_query(const struct d3d12_devic
 {
     const struct vkd3d_physical_device_info *info = &device->device_info;
 
-    return info->vulkan_1_2_properties.driverID == VK_DRIVER_ID_MESA_NVK &&
-            info->properties2.properties.vendorID == 0x10de &&
-            info->properties2.properties.deviceID == 0x2f04 &&
-            info->acceleration_structure_features.accelerationStructure &&
+    return info->acceleration_structure_features.accelerationStructure &&
             info->ray_query_features.rayQuery &&
             !info->ray_tracing_pipeline_features.rayTracingPipeline;
 }
